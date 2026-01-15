@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Annotation Converter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Martel:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Libre Franklin', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f5f5;
+    }
+    
+    header {
+      background: #fcd232;
+      padding: 1rem 2rem;
+      border-bottom: 3px solid #e5be2d;
+    }
+    
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-family: 'Libre Franklin', sans-serif;
+      font-weight: 700;
+      color: #333;
+    }
+    
+    .container {
+      display: flex;
+      height: calc(100vh - 70px);
+      gap: 1rem;
+      padding: 1rem;
+    }
+    
+    .panel {
+      flex: 1;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    .panel-header {
+      padding: 0.75rem 1rem;
+      background: #f9f9f9;
+      border-bottom: 1px solid #e0e0e0;
+      font-weight: 600;
+      font-family: 'Libre Franklin', sans-serif;
+      color: #333;
+    }
+    
+    .editor-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    #editor {
+      flex: 1;
+      overflow-y: auto;
+    }
+    
+    /* Quill editor customizations */
+    .ql-container {
+      font-family: 'Libre Franklin', sans-serif;
+      font-size: 14px;
+      height: auto;
+      flex: 1;
+    }
+    
+    .ql-editor {
+      min-height: 100%;
+      line-height: 1.6;
+    }
+    
+    .ql-editor p {
+      margin-bottom: 1em;
+    }
+    
+    /* Syntax highlighting in editor */
+    .ql-editor .highlight-marker {
+      background-color: rgba(252, 210, 50, 0.4);
+      border-radius: 2px;
+    }
+    
+    .ql-editor .note-marker {
+      background-color: rgba(245, 244, 242, 0.8);
+    }
+    
+    /* Preview pane styles */
+    #preview {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+      background: #fff;
+    }
+    
+    #preview p {
+      box-sizing: border-box;
+      color: rgb(17, 17, 17);
+      display: block;
+      font-family: 'Martel', Georgia, serif;
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 28.8px;
+      margin: 24px 0;
+      max-width: 100%;
+      overflow-wrap: break-word;
+      text-rendering: optimizelegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    
+    #preview p:first-child {
+      margin-top: 0;
+    }
+    
+    /* Preview styles for highlights */
+    #preview .highlight {
+      background-color: #fcd232;
+      padding: 0 2px;
+    }
+    
+    /* Preview styles for note blocks */
+    #preview .note-block {
+      background-color: rgb(245, 244, 242);
+      border-left: 6px double rgb(252, 210, 50);
+      border-bottom: 6px double rgb(252, 210, 50);
+      box-sizing: border-box;
+      color: rgb(17, 17, 17);
+      display: block;
+      font-family: 'Libre Franklin', sans-serif;
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 32px;
+      margin: 24px auto;
+      max-width: 550px;
+      padding: 20px;
+      text-rendering: optimizelegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    
+    #preview .note-block p {
+      font-family: 'Libre Franklin', sans-serif;
+      font-size: 20px;
+      line-height: 32px;
+      margin: 0 0 16px 0;
+    }
+    
+    #preview .note-block p:last-child {
+      margin-bottom: 0;
+    }
+    
+    #preview a {
+      color: #1a73e8;
+      text-decoration: underline;
+    }
+    
+    .export-section {
+      padding: 1rem;
+      border-top: 1px solid #e0e0e0;
+      background: #f9f9f9;
+    }
+    
+    .btn {
+      background: #fcd232;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      font-size: 14px;
+      font-family: 'Libre Franklin', sans-serif;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    .btn:hover {
+      background: #e5be2d;
+    }
+    
+    .btn-copy {
+      background: #4285f4;
+      color: white;
+      margin-left: 0.5rem;
+    }
+    
+    .btn-copy:hover {
+      background: #3367d6;
+    }
+    
+    .export-output {
+      margin-top: 0.75rem;
+      display: none;
+    }
+    
+    .export-output.visible {
+      display: block;
+    }
+    
+    .export-output textarea {
+      width: 100%;
+      height: 150px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 11px;
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      resize: vertical;
+    }
+    
+    .export-actions {
+      margin-top: 0.5rem;
+      display: flex;
+      align-items: center;
+    }
+    
+    .copy-status {
+      margin-left: 1rem;
+      color: #28a745;
+      font-size: 13px;
+      font-family: 'Libre Franklin', sans-serif;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    
+    .copy-status.visible {
+      opacity: 1;
+    }
+    
+    .instructions {
+      padding: 1rem;
+      background: #fff3cd;
+      border-bottom: 1px solid #e0e0e0;
+      font-size: 13px;
+      font-family: 'Libre Franklin', sans-serif;
+      color: #856404;
+    }
+    
+    .instructions code {
+      background: rgba(0,0,0,0.1);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Monaco', 'Menlo', monospace;
+    }
+    
+    .placeholder-text {
+      color: #999;
+      font-style: italic;
+      font-family: 'Libre Franklin', sans-serif;
+    }
+    
+    /* Format error styles */
+    #format-errors {
+      display: none;
+      margin-bottom: 1rem;
+      font-family: 'Libre Franklin', sans-serif;
+      font-size: 13px;
+    }
+    
+    #format-errors.visible {
+      display: block;
+    }
+    
+    .no-errors {
+      color: #28a745;
+      padding: 0.5rem;
+      background: #d4edda;
+      border-radius: 4px;
+    }
+    
+    .error-summary {
+      padding: 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    
+    .error-summary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    
+    .error-summary.error {
+      background: #f8d7da;
+      border-left: 4px solid #dc3545;
+    }
+    
+    .error-summary.warning {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+    }
+    
+    .error-summary-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    
+    .error-count-text {
+      font-weight: 600;
+    }
+    
+    .error-nav-hint {
+      font-size: 11px;
+      color: #666;
+      font-style: italic;
+    }
+    
+    .error-first-message {
+      margin: 0.25rem 0;
+    }
+    
+    .unit-summary {
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 0.25rem;
+    }
+    
+    .error-context {
+      display: block;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 11px;
+      background: rgba(0,0,0,0.1);
+      padding: 0.25rem 0.5rem;
+      border-radius: 3px;
+      margin: 0.25rem 0;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    
+    .error-click-hint {
+      font-size: 11px;
+      color: #666;
+      text-align: right;
+      margin-top: 0.25rem;
+    }
+    
+    .error-details {
+      margin-top: 0.5rem;
+    }
+    
+    .error-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: #666;
+      padding: 0.25rem 0;
+    }
+    
+    .error-details summary:hover {
+      color: #333;
+    }
+    
+    .error-list {
+      margin-top: 0.5rem;
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: #fff;
+    }
+    
+    .error-list-item {
+      padding: 0.5rem;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 12px;
+    }
+    
+    .error-list-item:last-child {
+      border-bottom: none;
+    }
+    
+    .error-list-item:hover {
+      background: #f5f5f5;
+    }
+    
+    .error-list-item.error {
+      border-left: 3px solid #dc3545;
+    }
+    
+    .error-list-item.warning {
+      border-left: 3px solid #ffc107;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📝 Annotation Converter</h1>
+  </header>
+  
+  <div class="container">
+    <div class="panel">
+      <div class="panel-header">Editor</div>
+      <div class="instructions">
+        Paste content from Google Docs. Use <code>{{text}}</code> for highlights and <code>//text//</code> for note blocks.
+      </div>
+      <div class="editor-container">
+        <div id="editor"></div>
+      </div>
+    </div>
+    
+    <div class="panel">
+      <div class="panel-header">Preview</div>
+      <div id="preview">
+        <p class="placeholder-text">Paste content in the editor to see a preview...</p>
+      </div>
+      <div class="export-section">
+        <div id="format-errors"></div>
+        <button class="btn" onclick="exportForWordPress()">Export for WordPress</button>
+        <div class="export-output" id="exportOutput">
+          <textarea id="exportCode" readonly></textarea>
+          <div class="export-actions">
+            <button class="btn btn-copy" onclick="copyExport()">Copy</button>
+            <span class="copy-status" id="copyStatus">✓ Copied!</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+  <script>
+    // Initialize Quill editor
+    const quill = new Quill('#editor', {
+      theme: 'snow',
+      modules: {
+        toolbar: [
+          ['bold', 'italic', 'underline'],
+          ['link'],
+          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+          ['clean']
+        ]
+      },
+      placeholder: 'Paste your Google Docs content here...'
+    });
+    
+    // Update preview on text change
+    quill.on('text-change', function() {
+      updatePreview();
+    });
+    
+    /**
+     * Updates the preview pane with formatted content
+     */
+    function updatePreview() {
+      const text = quill.getText();
+      
+      if (!text.trim()) {
+        document.getElementById('preview').innerHTML = 
+          '<p class="placeholder-text">Paste content in the editor to see a preview...</p>';
+        clearFormatErrors();
+        return;
+      }
+      
+      // Get the HTML and process it
+      const html = quill.root.innerHTML;
+      const previewHtml = processForPreview(html);
+      document.getElementById('preview').innerHTML = previewHtml;
+      
+      // Run format check
+      checkFormatErrors();
+    }
+    
+    /**
+     * Clears the format error display
+     */
+    function clearFormatErrors() {
+      const errorDisplay = document.getElementById('format-errors');
+      if (errorDisplay) {
+        errorDisplay.innerHTML = '';
+        errorDisplay.classList.remove('visible');
+      }
+    }
+    
+    /**
+     * Parses the document into annotation units (highlights and note blocks)
+     * Stops at the first malformed unit and reports the error
+     */
+    function checkFormatErrors() {
+      const text = quill.getText();
+      const units = [];
+      let pos = 0;
+      let error = null;
+      
+      while (pos < text.length && !error) {
+        // Look for the next marker ({{ or //)
+        let nextHighlight = text.indexOf('{{', pos);
+        let nextNote = text.indexOf('//', pos);
+        
+        // Skip // that are part of URLs
+        while (nextNote !== -1 && nextNote > 0 && text[nextNote - 1] === ':') {
+          nextNote = text.indexOf('//', nextNote + 2);
+        }
+        
+        // No more markers found
+        if (nextHighlight === -1 && nextNote === -1) {
+          break;
+        }
+        
+        // Determine which comes first
+        let nextMarkerPos, nextMarkerType;
+        if (nextHighlight === -1) {
+          nextMarkerPos = nextNote;
+          nextMarkerType = 'note';
+        } else if (nextNote === -1) {
+          nextMarkerPos = nextHighlight;
+          nextMarkerType = 'highlight';
+        } else {
+          if (nextHighlight < nextNote) {
+            nextMarkerPos = nextHighlight;
+            nextMarkerType = 'highlight';
+          } else {
+            nextMarkerPos = nextNote;
+            nextMarkerType = 'note';
+          }
+        }
+        
+        // Check for single brace/slash typos before this marker
+        const textBetween = text.substring(pos, nextMarkerPos);
+        const singleBraceOpen = textBetween.search(/(?<!\{)\{(?!\{)/);
+        const singleBraceClose = textBetween.search(/(?<!\})\}(?!\})/);
+        const singleSlash = findSuspiciousSingleSlash(textBetween);
+        
+        if (singleBraceOpen !== -1) {
+          error = {
+            type: 'warning',
+            message: 'Single "{" found - should this be "{{"?',
+            position: pos + singleBraceOpen,
+            context: getErrorContext(text, pos + singleBraceOpen)
+          };
+          break;
+        }
+        
+        if (singleBraceClose !== -1) {
+          error = {
+            type: 'warning', 
+            message: 'Single "}" found - should this be "}}"?',
+            position: pos + singleBraceClose,
+            context: getErrorContext(text, pos + singleBraceClose)
+          };
+          break;
+        }
+        
+        if (singleSlash !== -1) {
+          error = {
+            type: 'warning',
+            message: 'Single "/" found - should this be "//"?',
+            position: pos + singleSlash,
+            context: getErrorContext(text, pos + singleSlash)
+          };
+          break;
+        }
+        
+        // Now try to parse the unit
+        if (nextMarkerType === 'highlight') {
+          // Look for closing }}
+          const closePos = text.indexOf('}}', nextMarkerPos + 2);
+          
+          if (closePos === -1) {
+            // Point to the opening {{ since that's where the unclosed highlight starts
+            error = {
+              type: 'error',
+              message: 'Unclosed highlight - opened here but never closed with "}}"',
+              position: nextMarkerPos,
+              context: getErrorContext(text, nextMarkerPos)
+            };
+            break;
+          }
+          
+          // Check if the highlight spans too many paragraphs (more than 5)
+          // This usually indicates a missing }} earlier
+          const highlightContent = text.substring(nextMarkerPos + 2, closePos);
+          const paragraphBreaks = (highlightContent.match(/\n\n/g) || []).length;
+          const hasNoteMarker = highlightContent.indexOf('//') !== -1 && 
+                                 !highlightContent.match(/:\/\//); // exclude URLs
+          
+          // If highlight contains a note marker or spans more than 5 paragraphs, it's likely broken
+          if (paragraphBreaks > 5 || hasNoteMarker) {
+            // Find where the highlight likely should have ended
+            // Look for single } or end of first paragraph
+            const singleBrace = highlightContent.search(/(?<!\})\}(?!\})/);
+            const firstParagraph = highlightContent.indexOf('\n\n');
+            
+            let likelyErrorPos;
+            let errorMessage;
+            
+            if (singleBrace !== -1 && (firstParagraph === -1 || singleBrace < firstParagraph)) {
+              // Found a single } - this is probably the typo
+              likelyErrorPos = nextMarkerPos + 2 + singleBrace;
+              errorMessage = 'Single "}" found - should this be "}}" to close the highlight?';
+            } else if (firstParagraph !== -1) {
+              // Highlight crosses paragraphs - point to end of first paragraph
+              likelyErrorPos = nextMarkerPos + 2 + firstParagraph;
+              errorMessage = 'Highlight appears to be missing "}}" - it spans multiple paragraphs';
+            } else {
+              likelyErrorPos = nextMarkerPos;
+              errorMessage = 'Highlight spans too far - missing "}}" somewhere after this';
+            }
+            
+            error = {
+              type: 'error',
+              message: errorMessage,
+              position: likelyErrorPos,
+              context: getErrorContext(text, likelyErrorPos)
+            };
+            break;
+          }
+          
+          // Check if there's another {{ before the closing }}
+          const nestedOpen = text.indexOf('{{', nextMarkerPos + 2);
+          if (nestedOpen !== -1 && nestedOpen < closePos) {
+            error = {
+              type: 'error',
+              message: 'New highlight opened before closing the previous one - add "}}" before this',
+              position: nestedOpen,
+              context: getErrorContext(text, nestedOpen)
+            };
+            break;
+          }
+          
+          // Check if there's a // (note start) before the closing }} - but we already checked above
+          // This is now redundant since we check hasNoteMarker above, but keep for safety
+          let noteInside = text.indexOf('//', nextMarkerPos + 2);
+          while (noteInside !== -1 && noteInside < closePos) {
+            // Skip URL //
+            if (noteInside > 0 && text[noteInside - 1] === ':') {
+              noteInside = text.indexOf('//', noteInside + 2);
+              continue;
+            }
+            error = {
+              type: 'error',
+              message: 'Note marker "//" found inside highlight - close the highlight first with "}}"',
+              position: noteInside,
+              context: getErrorContext(text, noteInside)
+            };
+            break;
+          }
+          if (error) break;
+          
+          // Valid highlight unit
+          units.push({
+            type: 'highlight',
+            start: nextMarkerPos,
+            end: closePos + 2,
+            content: text.substring(nextMarkerPos + 2, closePos)
+          });
+          
+          pos = closePos + 2;
+          
+        } else if (nextMarkerType === 'note') {
+          // Look for closing //
+          let closePos = text.indexOf('//', nextMarkerPos + 2);
+          
+          // Skip URL //
+          while (closePos !== -1 && closePos > 0 && text[closePos - 1] === ':') {
+            closePos = text.indexOf('//', closePos + 2);
+          }
+          
+          if (closePos === -1) {
+            // Point to the opening // since that's where the unclosed note starts
+            error = {
+              type: 'error',
+              message: 'Unclosed note block - opened here but never closed with "//"',
+              position: nextMarkerPos,
+              context: getErrorContext(text, nextMarkerPos)
+            };
+            break;
+          }
+          
+          // Check if the note spans too many paragraphs (more than 10)
+          const noteContent = text.substring(nextMarkerPos + 2, closePos);
+          const noteParagraphBreaks = (noteContent.match(/\n\n/g) || []).length;
+          
+          if (noteParagraphBreaks > 10) {
+            // Note spans too far - look for a single / that might be a typo
+            const singleSlash = findSuspiciousSingleSlash(noteContent);
+            
+            let likelyErrorPos;
+            let errorMessage;
+            
+            if (singleSlash !== -1) {
+              likelyErrorPos = nextMarkerPos + 2 + singleSlash;
+              errorMessage = 'Single "/" found - should this be "//" to close the note block?';
+            } else {
+              // Point to opening
+              likelyErrorPos = nextMarkerPos;
+              errorMessage = 'Note block spans more than 10 paragraphs - missing "//" somewhere?';
+            }
+            
+            error = {
+              type: 'error',
+              message: errorMessage,
+              position: likelyErrorPos,
+              context: getErrorContext(text, likelyErrorPos)
+            };
+            break;
+          }
+          
+          // Inside note blocks, highlights are allowed but must be complete
+          const innerError = checkHighlightsInContent(noteContent, nextMarkerPos + 2);
+          if (innerError) {
+            error = innerError;
+            break;
+          }
+          
+          // Valid note unit
+          units.push({
+            type: 'note',
+            start: nextMarkerPos,
+            end: closePos + 2,
+            content: noteContent
+          });
+          
+          pos = closePos + 2;
+        }
+      }
+      
+      // Check remaining text after last unit for orphan markers
+      if (!error && pos < text.length) {
+        const remaining = text.substring(pos);
+        
+        const orphanClose = remaining.search(/\}\}/);
+        if (orphanClose !== -1) {
+          error = {
+            type: 'error',
+            message: 'Unexpected "}}" found - no matching opening "{{"',
+            position: pos + orphanClose,
+            context: getErrorContext(text, pos + orphanClose)
+          };
+        }
+        
+        if (!error) {
+          let orphanSlash = remaining.indexOf('//');
+          // Skip URL //
+          while (orphanSlash !== -1 && orphanSlash > 0 && remaining[orphanSlash - 1] === ':') {
+            orphanSlash = remaining.indexOf('//', orphanSlash + 2);
+          }
+          if (orphanSlash !== -1) {
+            error = {
+              type: 'error',
+              message: 'Unpaired "//" found - note blocks need both opening and closing "//"',
+              position: pos + orphanSlash,
+              context: getErrorContext(text, pos + orphanSlash)
+            };
+          }
+        }
+        
+        // Check for single brace/slash typos in remaining text
+        if (!error) {
+          const singleBraceOpen = remaining.search(/(?<!\{)\{(?!\{)/);
+          if (singleBraceOpen !== -1) {
+            error = {
+              type: 'warning',
+              message: 'Single "{" found - should this be "{{"?',
+              position: pos + singleBraceOpen,
+              context: getErrorContext(text, pos + singleBraceOpen)
+            };
+          }
+        }
+        
+        if (!error) {
+          const singleBraceClose = remaining.search(/(?<!\})\}(?!\})/);
+          if (singleBraceClose !== -1) {
+            error = {
+              type: 'warning',
+              message: 'Single "}" found - should this be "}}"?',
+              position: pos + singleBraceClose,
+              context: getErrorContext(text, pos + singleBraceClose)
+            };
+          }
+        }
+      }
+      
+      // Display results
+      displayFormatResults(units, error);
+    }
+    
+    /**
+     * Checks highlights within a note block content
+     */
+    function checkHighlightsInContent(content, offsetBase) {
+      let pos = 0;
+      while (pos < content.length) {
+        const openPos = content.indexOf('{{', pos);
+        if (openPos === -1) break;
+        
+        const closePos = content.indexOf('}}', openPos + 2);
+        if (closePos === -1) {
+          return {
+            type: 'error',
+            message: 'Unclosed highlight inside note block - opened here but missing "}}"',
+            position: offsetBase + openPos,
+            context: getErrorContext(content, openPos)
+          };
+        }
+        
+        // Check for nested {{
+        const nestedOpen = content.indexOf('{{', openPos + 2);
+        if (nestedOpen !== -1 && nestedOpen < closePos) {
+          return {
+            type: 'error',
+            message: 'New highlight opened before closing the previous one',
+            position: offsetBase + nestedOpen,
+            context: getErrorContext(content, nestedOpen)
+          };
+        }
+        
+        pos = closePos + 2;
+      }
+      
+      // Check for orphan }}
+      const orphanClose = content.search(/(?<!\})\}\}(?!\})/);
+      if (orphanClose !== -1) {
+        // Make sure it's not part of a valid highlight
+        const beforeClose = content.substring(0, orphanClose);
+        const openCount = (beforeClose.match(/\{\{/g) || []).length;
+        const closeCount = (beforeClose.match(/\}\}/g) || []).length;
+        if (closeCount >= openCount) {
+          return {
+            type: 'error',
+            message: 'Unexpected "}}" inside note block - no matching "{{"',
+            position: offsetBase + orphanClose,
+            context: getErrorContext(content, orphanClose)
+          };
+        }
+      }
+      
+      return null;
+    }
+    
+    /**
+     * Finds suspicious single slashes that might be typos
+     */
+    function findSuspiciousSingleSlash(text) {
+      const regex = /(?<![:\/])\/(?!\/)/g;
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        const charBefore = match.index > 0 ? text[match.index - 1] : '\n';
+        const charAfter = match.index < text.length - 1 ? text[match.index + 1] : '\n';
+        // Only flag if it looks like a note marker attempt
+        if ((charBefore === ' ' || charBefore === '\n') && 
+            (charAfter === ' ' || charAfter === '\n' || /[A-Z]/.test(charAfter))) {
+          return match.index;
+        }
+      }
+      return -1;
+    }
+    
+    /**
+     * Gets context around an error position for display
+     * Shows more context and highlights the error position
+     */
+    function getErrorContext(text, position) {
+      const start = Math.max(0, position - 15);
+      const end = Math.min(text.length, position + 35);
+      
+      // Get the text around the position
+      let before = text.substring(start, position).replace(/\n/g, '↵');
+      let after = text.substring(position, end).replace(/\n/g, '↵');
+      
+      // Add ellipsis if truncated
+      if (start > 0) before = '...' + before;
+      if (end < text.length) after = after + '...';
+      
+      // Mark the error position with a visible indicator
+      return before + '▶' + after;
+    }
+    
+    /**
+     * Scrolls to and highlights an error position in the editor
+     */
+    function scrollToError(position, length) {
+      // Set selection in Quill to highlight the problematic marker
+      quill.setSelection(position, length || 2);
+      
+      // Focus the editor
+      quill.focus();
+      
+      // Scroll the editor to show the selection
+      const bounds = quill.getBounds(position);
+      if (bounds) {
+        const editorContainer = document.querySelector('.ql-container');
+        if (editorContainer) {
+          // Center the error in the viewport
+          const containerHeight = editorContainer.clientHeight;
+          editorContainer.scrollTop = bounds.top - (containerHeight / 3);
+        }
+      }
+    }
+    
+    /**
+     * Displays format check results - unit count and any error
+     */
+    function displayFormatResults(units, error) {
+      const errorDisplay = document.getElementById('format-errors');
+      if (!errorDisplay) return;
+      
+      const highlightCount = units.filter(u => u.type === 'highlight').length;
+      const noteCount = units.filter(u => u.type === 'note').length;
+      
+      if (!error) {
+        // All good!
+        let summary = '✓ ';
+        const parts = [];
+        if (highlightCount > 0) parts.push(`${highlightCount} highlight${highlightCount > 1 ? 's' : ''}`);
+        if (noteCount > 0) parts.push(`${noteCount} note${noteCount > 1 ? 's' : ''}`);
+        if (parts.length > 0) {
+          summary += parts.join(', ') + ' found - no errors';
+        } else {
+          summary += 'No annotations found';
+        }
+        
+        errorDisplay.innerHTML = `<div class="no-errors">${summary}</div>`;
+        errorDisplay.classList.add('visible');
+        return;
+      }
+      
+      // We have an error
+      const icon = error.type === 'error' ? '❌' : '⚠️';
+      const statusType = error.type === 'error' ? 'error' : 'warning';
+      
+      let unitSummary = '';
+      if (highlightCount > 0 || noteCount > 0) {
+        const parts = [];
+        if (highlightCount > 0) parts.push(`${highlightCount} highlight${highlightCount > 1 ? 's' : ''}`);
+        if (noteCount > 0) parts.push(`${noteCount} note${noteCount > 1 ? 's' : ''}`);
+        unitSummary = `<div class="unit-summary">${parts.join(', ')} parsed successfully before this error:</div>`;
+      }
+      
+      const html = `
+        <div class="error-summary ${statusType}" onclick="scrollToError(${error.position}, 2)" title="Click to go to this issue">
+          <div class="error-summary-header">
+            <span class="error-icon">${icon}</span>
+            <span class="error-count-text">${error.type === 'error' ? 'Error' : 'Warning'} found</span>
+          </div>
+          ${unitSummary}
+          <div class="error-first-message">${error.message}</div>
+          ${error.context ? `<code class="error-context">${escapeHtml(error.context)}</code>` : ''}
+          <div class="error-click-hint">Click to jump to location →</div>
+        </div>
+      `;
+      
+      errorDisplay.innerHTML = html;
+      errorDisplay.classList.add('visible');
+    }
+    
+    /**
+     * Escapes HTML for safe display
+     */
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    
+    /**
+     * Cleans up link HTML from Google Docs paste
+     * Converts messy link markup to clean <a> tags while preserving surrounding spaces
+     */
+    function cleanLinks(html) {
+      // Fix links that got mangled - look for patterns like:
+      // <a href="url" rel="noopener noreferrer" target="_blank">text</a>
+      // or broken versions where attributes leaked out
+      
+      // First, clean up properly formed links by removing extra attributes
+      html = html.replace(/<a\s+href="([^"]+)"[^>]*>/gi, '<a href="$1">');
+      
+      // Fix any broken link tags where attributes are visible as text
+      // Pattern: text like rel="noopener noreferrer" target="_blank" outside tags
+      html = html.replace(/"\s*rel="[^"]*"(?:\s*target="[^"]*")?>/g, '">');
+      html = html.replace(/\s+rel="[^"]*"/g, '');
+      html = html.replace(/\s+target="[^"]*"/g, '');
+      
+      return html;
+    }
+    
+    /**
+     * Extracts plain text from HTML, preserving paragraph breaks
+     */
+    function htmlToPlainText(html) {
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      return temp.textContent || temp.innerText || '';
+    }
+    
+    /**
+     * Processes HTML content for the preview pane
+     * Works with plain text for marker detection, then reconstructs HTML
+     */
+    function processForPreview(html) {
+      // Clean up the HTML first
+      html = cleanLinks(html);
+      
+      // Create a temporary div to work with
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      
+      // Get all paragraphs
+      const paragraphs = temp.querySelectorAll('p');
+      
+      // First pass: get plain text of each paragraph to detect markers
+      const paraData = [];
+      paragraphs.forEach((p) => {
+        const plainText = p.textContent || p.innerText || '';
+        const innerHTML = p.innerHTML;
+        paraData.push({
+          plain: plainText,
+          html: innerHTML
+        });
+      });
+      
+      // Join all plain text to find // markers across paragraph boundaries
+      const fullPlainText = paraData.map(p => p.plain).join('\n');
+      
+      // Find all // positions in the full text
+      const markerPositions = [];
+      let searchPos = 0;
+      while (true) {
+        const pos = fullPlainText.indexOf('//', searchPos);
+        if (pos === -1) break;
+        markerPositions.push(pos);
+        searchPos = pos + 2;
+      }
+      
+      // Pair up markers to find note block ranges
+      const noteRanges = [];
+      for (let i = 0; i < markerPositions.length - 1; i += 2) {
+        noteRanges.push({
+          start: markerPositions[i],
+          end: markerPositions[i + 1] + 2  // +2 to include the //
+        });
+      }
+      
+      // Now determine which paragraphs are in note blocks
+      let charOffset = 0;
+      const processedParas = [];
+      
+      paraData.forEach((para, index) => {
+        const paraStart = charOffset;
+        const paraEnd = charOffset + para.plain.length;
+        
+        // Check if this paragraph is inside any note range
+        let inNote = false;
+        let noteStart = false;
+        let noteEnd = false;
+        
+        for (const range of noteRanges) {
+          if (paraStart >= range.start && paraEnd <= range.end) {
+            inNote = true;
+            if (para.plain.includes('//')) {
+              if (paraStart <= range.start + 2) noteStart = true;
+              if (paraEnd >= range.end - 2) noteEnd = true;
+            }
+          } else if (paraStart < range.end && paraEnd > range.start) {
+            // Partial overlap
+            inNote = true;
+            if (para.plain.includes('//')) {
+              noteStart = paraStart <= range.start + para.plain.indexOf('//') + 2;
+              noteEnd = para.plain.lastIndexOf('//') >= 0 && paraEnd >= range.end - 2;
+            }
+          }
+        }
+        
+        processedParas.push({
+          html: para.html,
+          plain: para.plain,
+          inNote: inNote,
+          noteStart: noteStart,
+          noteEnd: noteEnd
+        });
+        
+        charOffset = paraEnd + 1; // +1 for the \n
+      });
+      
+      // Build output HTML
+      let result = [];
+      let inNoteBlock = false;
+      let noteContent = [];
+      
+      processedParas.forEach((para) => {
+        // Process the HTML content
+        let content = para.html;
+        
+        // Apply highlight formatting
+        content = applyHighlights(content);
+        
+        // Remove // markers from display
+        content = removeMarkers(content);
+        
+        // Skip empty paragraphs
+        if (!content.trim() && !para.plain.trim()) {
+          return;
+        }
+        
+        if (para.inNote) {
+          if (!inNoteBlock) {
+            inNoteBlock = true;
+            noteContent = [];
+          }
+          noteContent.push(`<p>${content}</p>`);
+          
+          // Check if this is the last paragraph in the note
+          if (para.noteEnd || para.plain.includes('//') && para.plain.lastIndexOf('//') > para.plain.indexOf('//')) {
+            // Close the note block
+            result.push(`<div class="note-block">${noteContent.join('')}</div>`);
+            noteContent = [];
+            inNoteBlock = false;
+          }
+        } else {
+          // Close any open note block first
+          if (inNoteBlock && noteContent.length > 0) {
+            result.push(`<div class="note-block">${noteContent.join('')}</div>`);
+            noteContent = [];
+            inNoteBlock = false;
+          }
+          result.push(`<p>${content}</p>`);
+        }
+      });
+      
+      // Close any remaining note block
+      if (inNoteBlock && noteContent.length > 0) {
+        result.push(`<div class="note-block">${noteContent.join('')}</div>`);
+      }
+      
+      return result.join('\n');
+    }
+    
+    /**
+     * Applies highlight formatting to {{text}}
+     * Handles cases where markers might be split across HTML tags
+     */
+    function applyHighlights(html) {
+      // First try simple replacement
+      html = html.replace(/\{\{([^}]+)\}\}/g, '<span class="highlight">$1</span>');
+      
+      // Handle case where {{ and }} might be in different places due to formatting
+      // Get plain text, find markers, then reconstruct
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      const plainText = temp.textContent || '';
+      
+      // If there are still {{ in plain text that weren't caught, try harder
+      if (plainText.includes('{{') && html.includes('{{')) {
+        // The simple regex worked, we're good
+      }
+      
+      return html;
+    }
+    
+    /**
+     * Removes // markers from the HTML content
+     */
+    function removeMarkers(html) {
+      // Remove // that aren't part of URLs (http://, https://)
+      // Use a negative lookbehind approximation
+      html = html.replace(/([^:])\/\//g, '$1');
+      html = html.replace(/^\/\//, '');
+      
+      // Clean up any double spaces left behind
+      html = html.replace(/\s{2,}/g, ' ');
+      
+      return html.trim();
+    }
+    
+    /**
+     * Exports the content as WordPress block HTML
+     */
+    function exportForWordPress() {
+      const html = quill.root.innerHTML;
+      const wpHtml = convertToWordPress(html);
+      
+      document.getElementById('exportCode').value = wpHtml;
+      document.getElementById('exportOutput').classList.add('visible');
+    }
+    
+    /**
+     * Converts editor HTML to WordPress block format
+     */
+    function convertToWordPress(html) {
+      // Clean up the HTML first
+      html = cleanLinks(html);
+      
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      
+      const paragraphs = temp.querySelectorAll('p');
+      
+      // Same logic as preview but output WordPress format
+      const paraData = [];
+      paragraphs.forEach((p) => {
+        const plainText = p.textContent || p.innerText || '';
+        const innerHTML = p.innerHTML;
+        paraData.push({
+          plain: plainText,
+          html: innerHTML
+        });
+      });
+      
+      const fullPlainText = paraData.map(p => p.plain).join('\n');
+      
+      // Find // markers
+      const markerPositions = [];
+      let searchPos = 0;
+      while (true) {
+        const pos = fullPlainText.indexOf('//', searchPos);
+        if (pos === -1) break;
+        markerPositions.push(pos);
+        searchPos = pos + 2;
+      }
+      
+      const noteRanges = [];
+      for (let i = 0; i < markerPositions.length - 1; i += 2) {
+        noteRanges.push({
+          start: markerPositions[i],
+          end: markerPositions[i + 1] + 2
+        });
+      }
+      
+      let charOffset = 0;
+      const processedParas = [];
+      
+      paraData.forEach((para) => {
+        const paraStart = charOffset;
+        const paraEnd = charOffset + para.plain.length;
+        
+        let inNote = false;
+        for (const range of noteRanges) {
+          if ((paraStart >= range.start && paraEnd <= range.end) ||
+              (paraStart < range.end && paraEnd > range.start)) {
+            inNote = true;
+            break;
+          }
+        }
+        
+        processedParas.push({
+          html: para.html,
+          plain: para.plain,
+          inNote: inNote
+        });
+        
+        charOffset = paraEnd + 1;
+      });
+      
+      // Build WordPress output
+      let result = [];
+      let inNoteBlock = false;
+      let noteContent = [];
+      
+      processedParas.forEach((para, index) => {
+        let content = para.html;
+        
+        // Clean up Quill artifacts
+        content = cleanForWordPress(content);
+        
+        // Apply WordPress highlight formatting
+        content = content.replace(
+          /\{\{([^}]+)\}\}/g,
+          '<mark style="background-color:#fcd232" class="has-inline-color">$1</mark>'
+        );
+        
+        // Remove // markers
+        content = removeMarkers(content);
+        
+        if (!content.trim()) return;
+        
+        if (para.inNote) {
+          if (!inNoteBlock) {
+            inNoteBlock = true;
+            noteContent = [];
+          }
+          noteContent.push(wrapParagraph(content));
+        } else {
+          if (inNoteBlock && noteContent.length > 0) {
+            result.push(wrapNoteBlock(noteContent));
+            noteContent = [];
+            inNoteBlock = false;
+          }
+          result.push(wrapParagraph(content));
+        }
+      });
+      
+      if (inNoteBlock && noteContent.length > 0) {
+        result.push(wrapNoteBlock(noteContent));
+      }
+      
+      return result.join('\n');
+    }
+    
+    /**
+     * Cleans HTML for WordPress output
+     */
+    function cleanForWordPress(html) {
+      // Remove <u> tags but keep content
+      html = html.replace(/<u>(.*?)<\/u>/gi, '$1');
+      
+      // Remove <span> tags but keep content (handles nested content)
+      // Do this multiple times to handle nested spans
+      let prevHtml;
+      do {
+        prevHtml = html;
+        html = html.replace(/<span[^>]*>(.*?)<\/span>/gi, '$1');
+      } while (html !== prevHtml);
+      
+      // Keep links but clean them up - remove extra attributes
+      html = html.replace(/<a\s+[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gi, '<a href="$1">$2</a>');
+      
+      // Remove Quill classes from remaining elements
+      html = html.replace(/\s*class="ql-[^"]*"/g, '');
+      
+      // Remove any style attributes that might have come from Quill
+      html = html.replace(/\s*style="[^"]*background[^"]*"/gi, '');
+      
+      // Clean up any double spaces
+      html = html.replace(/\s{2,}/g, ' ');
+      
+      return html;
+    }
+    
+    /**
+     * Wraps content in WordPress paragraph block
+     */
+    function wrapParagraph(content) {
+      return `<!-- wp:paragraph -->\n<p>${content}</p>\n<!-- /wp:paragraph -->`;
+    }
+    
+    /**
+     * Wraps paragraphs in WordPress group block with note class
+     */
+    function wrapNoteBlock(paragraphs) {
+      const inner = paragraphs.join('\n');
+      return `<!-- wp:group {"className":"note","layout":{"type":"constrained"}} -->\n<div class="wp-block-group note">${inner}</div>\n<!-- /wp:group -->`;
+    }
+    
+    /**
+     * Copies export code to clipboard
+     */
+    function copyExport() {
+      const textarea = document.getElementById('exportCode');
+      textarea.select();
+      document.execCommand('copy');
+      
+      const status = document.getElementById('copyStatus');
+      status.classList.add('visible');
+      setTimeout(() => {
+        status.classList.remove('visible');
+      }, 2000);
+    }
+  </script>
+</body>
+</html>
